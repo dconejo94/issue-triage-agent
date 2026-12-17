@@ -1,0 +1,33 @@
+[project]
+name = "issue-triage-agent"
+version = "0.1.0"
+description = "An agent that labels GitHub issues by type and priority, run like a production service."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "langgraph>=0.2",
+    "scikit-learn>=1.5",
+    "joblib>=1.4",
+    "pydantic-settings>=2.6",
+    "httpx>=0.27",
+    "prometheus-client>=0.26.0",
+]
+
+[project.optional-dependencies]
+llm = ["langchain-openai>=0.2"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
