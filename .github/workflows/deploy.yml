@@ -1,0 +1,84 @@
+name: deploy
+
+# Every green push to main builds an image tagged with the commit SHA.
+# The deploy step only runs when the repo variable DEPLOY_ENABLED is "true",
+# so the repo stays green without a cloud account.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write # Azure login through OIDC, no long-lived secrets
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  APP: ${{ vars.AZURE_CONTAINERAPP_NAME }}
+  RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+
+jobs:
+  build:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - id: sha
+        run: echo "sha=${{ github.event.workflow_run.head_sha }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.sha.outputs.sha }}
+          build-args: GIT_SHA=${{ steps.sha.outputs.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: production # one deploy at a time, never cancelled midway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Remember the image that is live now
+        id: current
+        run: |
+          echo "image=$(az containerapp show -n "$APP" -g "$RG" \
+            --query 'properties.template.containers[0].image' -o tsv)" >> "$GITHUB_OUTPUT"
+      - name: Deploy ${{ needs.build.outputs.sha }}
+        run: |
+          az containerapp update -n "$APP" -g "$RG" \
+            --image "$IMAGE:${{ needs.build.outputs.sha }}" \
+            --set-env-vars GIT_SHA=${{ needs.build.outputs.sha }}
+      - name: Smoke test
+        id: smoke
+        run: |
+          url="https://$(az containerapp show -n "$APP" -g "$RG" \
+            --query properties.configuration.ingress.fqdn -o tsv)"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          scripts/smoke_test.sh "$url" "${{ needs.build.outputs.sha }}"
+      - name: Roll back automatically if the smoke test failed
+        if: failure() && steps.current.outputs.image != ''
+        run: |
+          echo "::error::Smoke test failed, rolling back to ${{ steps.current.outputs.image }}"
+          az containerapp update -n "$APP" -g "$RG" --image "${{ steps.current.outputs.image }}"
+          scripts/smoke_test.sh "${{ steps.smoke.outputs.url }}"
