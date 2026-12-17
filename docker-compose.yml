@@ -1,0 +1,15 @@
+services:
+  api:
+    build:
+      context: .
+      args:
+        GIT_SHA: local
+    ports:
+      - "8000:8000"
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-none}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_TIMEOUT_S: ${LLM_TIMEOUT_S:-2}
+      FAKE_LLM_LATENCY_MS: ${FAKE_LLM_LATENCY_MS:-0}
+    restart: unless-stopped
