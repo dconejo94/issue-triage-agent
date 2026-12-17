@@ -1,0 +1,6 @@
+# Minimum scores on the held-out split. CI blocks the merge if any metric drops below.
+# Set a few points under the current baseline (type 0.763, priority 0.583 macro-F1).
+# Raise these when the model improves; never lower them to make a PR pass.
+[minimum]
+type_macro_f1 = 0.73
+priority_macro_f1 = 0.55
