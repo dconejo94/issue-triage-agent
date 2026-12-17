@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM python:3.12-slim AS base
+FROM python:3.15-slim AS base
 COPY --from=ghcr.io/astral-sh/uv:0.5 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1
 WORKDIR /app
@@ -15,7 +15,7 @@ COPY data ./data
 # Train at build time: the image ships with the exact model CI evaluated.
 RUN uv run --no-sync python scripts/train.py
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 WORKDIR /app
 RUN useradd --create-home --uid 10001 app
 COPY --from=base --chown=app /app /app
