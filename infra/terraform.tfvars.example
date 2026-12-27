@@ -2,3 +2,5 @@
 subscription_id = "00000000-0000-0000-0000-000000000000"
 location        = "eastus2"
 environment     = "prod"
+image_tag       = "<commit sha from GHCR>"
+# ghcr_token    = "<read-only token, only if the package is private>"

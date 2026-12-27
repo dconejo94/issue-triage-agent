@@ -12,3 +12,8 @@ output "log_analytics_workspace_id" {
   description = "Workspace for app logs, metrics and alerts."
   value       = azurerm_log_analytics_workspace.main.id
 }
+
+output "app_url" {
+  description = "Public URL of the API."
+  value       = "https://${azurerm_container_app.api.ingress[0].fqdn}"
+}
